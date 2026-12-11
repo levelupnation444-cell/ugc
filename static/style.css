@@ -1,0 +1,43 @@
+:root {
+  color-scheme: light dark;
+  font: 16px/1.5 system-ui, sans-serif;
+  background: Canvas;
+  color: CanvasText;
+}
+
+main { max-width: 42rem; margin: 2.5rem auto; padding: 0 1rem 2rem; }
+h1, h2, p { margin: 0; }
+h2 { font-size: 1.15rem; }
+header { margin-bottom: 1.5rem; }
+header p, small, label span { color: GrayText; }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.hook, .options, #result { border: 1px solid GrayText; border-radius: .75rem; padding: 1rem; margin-bottom: 1rem; }
+.hook-header, .clip-fields { display: flex; gap: 1rem; }
+.hook-header { justify-content: space-between; align-items: center; }
+.clip-fields { flex-wrap: wrap; }
+.clip-fields label:first-child { flex: 1 1 14rem; }
+.options { margin-top: 1rem; }
+label { display: block; margin-top: .75rem; }
+input:not([type="checkbox"]), textarea { display: block; margin-top: .3rem; max-width: 100%; }
+input, textarea, button { font: inherit; }
+textarea, input[type="number"] { box-sizing: border-box; padding: .35rem .5rem; }
+textarea { width: 100%; resize: vertical; }
+input[type="number"] { width: 8rem; }
+.check { display: flex; align-items: center; gap: .4rem; }
+button, .button {
+  display: inline-block;
+  background: #2854cd;
+  color: white;
+  border: 1px solid transparent;
+  border-radius: .45rem;
+  padding: .5rem .85rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+.secondary { color: CanvasText; background: Canvas; border-color: GrayText; }
+button:disabled { opacity: .6; cursor: default; }
+[hidden] { display: none !important; }
+small { margin-left: .5rem; }
+#status:not(:empty) { margin: 1rem 0; }
+#status[data-error="true"] { color: #bc3434; }
+video { display: block; width: 100%; max-width: 18rem; margin: .75rem 0; background: #111; }

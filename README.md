@@ -1,0 +1,15 @@
+# Video Finisher
+
+```sh
+docker compose up --build
+```
+
+Open [http://localhost:8000](http://localhost:8000). Choose a hook video, set its trim length (2.8 seconds by default), and click **Finish video**. When processing completes, preview the result or download `finished.mp4`.
+
+You can add up to eight hooks in playback order, supply replacement audio per hook, and append a demo with its original sound. Hooks without replacement audio are silent. The caption and AI tag are optional. The app accepts up to 250 MB of uploads per request and allows up to 10 minutes for processing.
+
+The backend runs `finish.py` with FFmpeg. The script also works from the terminal if `ffmpeg`, `ffprobe`, and a bold font are installed:
+
+```sh
+python3 finish.py finished.mp4 hook.mp4:2.8 --caption caption.txt --demo demo.mp4
+```
