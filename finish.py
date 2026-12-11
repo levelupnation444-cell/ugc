@@ -163,14 +163,15 @@ def main(argv):
         lines = []
         for line in raw.strip().split("\n"):
             line = EMOJI.sub("", line).strip()
-            if line: lines += textwrap.wrap(line, 31)
+            if line: lines += textwrap.wrap(line, 34)
         enable = f":enable='lt(t,{hook_len:.2f})'" if hook_only else ""
         draws = []
         for k, line in enumerate(lines):
             tf = f"{tmp}/cap{k}.txt"
             open(tf, "w", encoding="utf-8").write(line)
-            draws.append(f"drawtext=fontfile='{font}':textfile='{tf}':expansion=none:fontsize=58:fontcolor=white:"
-                         f"borderw=5:bordercolor=black:x=(w-tw)/2:y=h*0.07+{k * 76}{enable}")
+            draws.append(f"drawtext=fontfile='{font}':textfile='{tf}':expansion=none:fontsize=66:fontcolor=white:"
+                         f"borderw=6:bordercolor=black:shadowcolor=black@0.45:shadowx=4:shadowy=5:"
+                         f"x=(w-tw)/2:y=h*0.62+{k * 86}{enable}")
         captioned = f"{tmp}/captioned.mp4"
         run([*FFMPEG, "-i", joined, "-vf", ",".join(draws), "-c:v", "libx264", "-crf", "20",
              "-c:a", "copy", captioned])
