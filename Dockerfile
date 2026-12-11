@@ -6,7 +6,7 @@ WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --no-create-home video-finisher
+    && useradd --system --create-home --home-dir /home/video-finisher video-finisher
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
