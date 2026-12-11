@@ -27,9 +27,11 @@ Needs ffmpeg and ffprobe on your PATH.
 import os, re, subprocess, sys, tempfile, textwrap
 
 LOGLEVEL = os.environ.get("FFMPEG_LOGLEVEL", "error")
+PRESET = os.environ.get("FFMPEG_PRESET", "medium")
 FFMPEG = ["ffmpeg", "-v", LOGLEVEL, "-nostdin", "-y"]
 if LOGLEVEL != "error":
     FFMPEG += ["-stats", "-stats_period", "1"]
+X264 = ["-c:v", "libx264", "-preset", PRESET]
 
 FONTS = [
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "TikTokSans36pt-Black.ttf"),  # bundled
@@ -134,7 +136,7 @@ def main(argv):
                        f"drawtext=fontfile='{font}':text=AI:fontsize=40:fontcolor=white:x=40+(104-tw)/2:y=60+(62-th)/2")
         cmd += ["-t", f"{length:.3f}", "-vf", vf,
                 "-af", f"afade=t=in:d=0.04,afade=t=out:st={max(length - 0.05, 0):.3f}:d=0.05",
-                "-c:v", "libx264", "-crf", "18", "-c:a", "aac", "-ar", "44100", "-ac", "2", part]
+                *X264, "-crf", "18", "-c:a", "aac", "-ar", "44100", "-ac", "2", part]
         run(cmd)
         parts.append(part)
 
@@ -143,7 +145,7 @@ def main(argv):
         cmd = [*FFMPEG, "-i", demo]
         if not has_audio(demo):
             cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-shortest", "-map", "0:v", "-map", "1:a"]
-        cmd += ["-vf", PLAIN, "-c:v", "libx264", "-crf", "18", "-c:a", "aac", "-ar", "44100", "-ac", "2", part]
+        cmd += ["-vf", PLAIN, *X264, "-crf", "18", "-c:a", "aac", "-ar", "44100", "-ac", "2", part]
         run(cmd)
         parts.append(part)
 
@@ -173,10 +175,10 @@ def main(argv):
                          f"borderw=6:bordercolor=black:shadowcolor=black@0.45:shadowx=4:shadowy=5:"
                          f"x=(w-tw)/2:y=h*0.62+{k * 86}{enable}")
         captioned = f"{tmp}/captioned.mp4"
-        run([*FFMPEG, "-i", joined, "-vf", ",".join(draws), "-c:v", "libx264", "-crf", "20",
+        run([*FFMPEG, "-i", joined, "-vf", ",".join(draws), *X264, "-crf", "20",
              "-c:a", "copy", captioned])
 
-    run([*FFMPEG, "-i", captioned, "-c:v", "libx264", "-b:v", "4000k", "-maxrate", "4500k",
+    run([*FFMPEG, "-i", captioned, *X264, "-b:v", "4000k", "-maxrate", "4500k",
          "-bufsize", "8000k", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out])
     print(f"done: {out}  (hooks {hook_len:.1f}s)")
 

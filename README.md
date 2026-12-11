@@ -12,6 +12,8 @@ You can add up to eight hooks in playback order, supply replacement audio per ho
 
 Processing runs as a background job, and the page streams FFmpeg's log while it works. Finished jobs stay available under the server's temporary directory for two hours, then are removed automatically.
 
+The web app encodes with x264's `veryfast` preset, which is roughly 3–4× faster than the script's default `medium` preset. Set `FFMPEG_PRESET` on the container (for example to `medium` or `faster`) to change it. FFmpeg runs on CPU, so long clips still need several minutes on a small server.
+
 The backend runs `finish.py` with FFmpeg. Captions use the bundled TikTok Sans Black font (`fonts/`, SIL Open Font License). The script also works from the terminal if `ffmpeg` and `ffprobe` are installed:
 
 ```sh

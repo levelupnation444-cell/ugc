@@ -75,7 +75,8 @@ def run_job(job, command):
         process = subprocess.Popen(
             command, cwd=job, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             start_new_session=True,
-            env={**os.environ, "TMPDIR": str(job), "FFMPEG_LOGLEVEL": "info"},
+            env={**os.environ, "TMPDIR": str(job), "FFMPEG_LOGLEVEL": "info",
+                 "FFMPEG_PRESET": os.environ.get("FFMPEG_PRESET", "veryfast")},
         )
 
         def copy_output():
