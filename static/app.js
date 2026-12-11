@@ -12,6 +12,8 @@ const log = document.querySelector("#log");
 const result = document.querySelector("#result");
 const preview = document.querySelector("#preview");
 const download = document.querySelector("#download");
+const safeArea = document.querySelector("#safe-area");
+const showSafeArea = document.querySelector("#show-safe-area");
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 function updateHooks() {
@@ -41,6 +43,10 @@ function addHook() {
 
 addHookButton.addEventListener("click", () => addHook().focus());
 addHook();
+
+showSafeArea.addEventListener("change", () => {
+  safeArea.hidden = !showSafeArea.checked;
+});
 
 function showPhase(message) {
   status.textContent = message;

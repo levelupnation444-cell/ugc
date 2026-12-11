@@ -1,5 +1,4 @@
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -18,6 +17,7 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024
 SCRIPT = Path(__file__).resolve().with_name("finish.py")
 MAX_HOOKS = 8
+HOOK_SECONDS = 2.1
 PROCESS_TIMEOUT = 600
 JOB_RETENTION = 2 * 60 * 60
 JOB_ID = re.compile(r"[0-9a-f]{32}")
@@ -130,17 +130,10 @@ def too_large(_error):
 @app.post("/api/finish")
 def finish_video():
     hooks = request.files.getlist("hook")
-    lengths = request.form.getlist("length")
-    if not 1 <= len(hooks) <= MAX_HOOKS or len(hooks) != len(lengths):
-        return jsonify(error=f"Submit between 1 and {MAX_HOOKS} hooks with a trim length for each."), 400
+    if not 1 <= len(hooks) <= MAX_HOOKS:
+        return jsonify(error=f"Submit between 1 and {MAX_HOOKS} hooks."), 400
     if not all(upload.filename for upload in hooks):
         return jsonify(error="Choose a video file for each hook."), 400
-    try:
-        lengths = [float(length) for length in lengths]
-    except ValueError:
-        return jsonify(error="Trim lengths must be numbers."), 400
-    if not all(math.isfinite(length) and 0.1 <= length <= 60 for length in lengths):
-        return jsonify(error="Trim lengths must be between 0.1 and 60 seconds."), 400
 
     caption = request.form.get("caption", "").strip()
     if len(caption) > 500:
@@ -152,10 +145,10 @@ def finish_video():
     try:
         output = job / "finished.mp4"
         command = [sys.executable, "-u", str(SCRIPT), str(output)]
-        for index, (hook, length) in enumerate(zip(hooks, lengths), start=1):
+        for index, hook in enumerate(hooks, start=1):
             clip_path = job / f"hook-{index}"
             save_media(hook, clip_path)
-            segment = f"{clip_path}:{length}"
+            segment = f"{clip_path}:{HOOK_SECONDS}"
             sound = request.files.get(f"audio-{index}")
             if sound and sound.filename:
                 audio_path = job / f"audio-{index}"

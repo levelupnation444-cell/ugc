@@ -11,7 +11,7 @@
   <main>
     <header>
       <h1>Video Finisher</h1>
-      <p>Trim and grade your clips into a vertical 1080 × 1920 MP4.</p>
+      <p>A 2.1s hook with the phone-video grade, then your demo, in a vertical 1080 × 1920 MP4.</p>
     </header>
 
     <form id="finish-form" action="{{ url_for('finish_video') }}" method="post"
@@ -19,10 +19,11 @@
       <fieldset id="controls">
         <div id="hooks"></div>
         <button id="add-hook" class="secondary" type="button">+ Add another hook</button>
+        <p class="note">Each hook is cut to 2.1s. The demo plays after it.</p>
 
         <section class="options">
           <h2>Finishing touches</h2>
-          <label>Demo video <span>(optional, plays after the hooks)</span>
+          <label>Demo video <span>(optional, plays after the hook)</span>
             <input type="file" name="demo" accept="video/*,.mkv">
           </label>
           <label>Caption <span>(optional)</span>
@@ -48,7 +49,15 @@
 
     <section id="result" hidden>
       <h2>Your finished video</h2>
-      <video id="preview" controls playsinline></video>
+      <div class="preview-frame">
+        <video id="preview" controls playsinline></video>
+        <svg id="safe-area" viewBox="0 0 1080 1920" aria-hidden="true">
+          <path class="safe-mask" fill-rule="evenodd"
+                d="M0 0H1080V1920H0Z M120 240H960V840H780V1260H120Z"/>
+          <path class="safe-outline" d="M120 240H960V840H780V1260H120Z"/>
+        </svg>
+      </div>
+      <label class="check"><input id="show-safe-area" type="checkbox" checked> Show TikTok safe area</label>
       <a id="download" class="button" download="finished.mp4">Download MP4</a>
     </section>
   </main>
@@ -62,9 +71,6 @@
       <div class="clip-fields">
         <label>Video
           <input type="file" name="hook" accept="video/*,.mkv" required>
-        </label>
-        <label>Trim to (seconds)
-          <input type="number" name="length" min="0.1" max="60" step="any" value="2.8" required>
         </label>
       </div>
       <label>Replacement audio <span>(optional, silent if omitted)</span>

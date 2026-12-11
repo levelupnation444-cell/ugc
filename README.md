@@ -4,11 +4,11 @@
 docker compose up --build
 ```
 
-Open [http://localhost:18080](http://localhost:18080). Choose a hook video, set its trim length (2.8 seconds by default), and click **Finish video**. When processing completes, preview the result or download `finished.mp4`.
+Open [http://localhost:18080](http://localhost:18080). Choose a hook video and click **Finish video**. The hook is graded with the phone-video filters, cut to **2.1 seconds**, and your demo plays after it. When processing completes, preview the result with the TikTok safe-area guide or download `finished.mp4`.
 
 In Coolify, assign your domain to the `video-finisher` service. Enter `https://your-domain.example:8000` in the domain setting so Coolify routes to container port `8000`; visit `https://your-domain.example` in your browser.
 
-You can add up to eight hooks in playback order, supply replacement audio per hook, and append a demo with its original sound. Hooks without replacement audio are silent. The caption and AI tag are optional. The app accepts up to 250 MB of uploads per request and allows up to 10 minutes for processing.
+You can add up to eight hooks in playback order, supply replacement audio per hook, and append a demo with its original sound. Hooks without replacement audio are silent. The caption and AI tag are optional. Captions stay inside TikTok's 9:16 safe area, and the preview can show that boundary. The app accepts up to 250 MB of uploads per request and allows up to 10 minutes for processing.
 
 Processing runs as a background job, and the page streams FFmpeg's log while it works. Finished jobs stay available under the server's temporary directory for two hours, then are removed automatically.
 

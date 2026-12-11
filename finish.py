@@ -44,6 +44,11 @@ GRADE = ("scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fp
          "eq=saturation=0.96:contrast=1.02,noise=c0s=5:c0f=t+u:c1s=2:c1f=t,unsharp=3:3:0.2,format=yuv420p")
 PLAIN = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p"
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]")
+# TikTok's 9:16 clear area, scaled to 1080x1920. Above y=840 it spans x=120..960;
+# below that, the right edge steps in to x=780 for the platform's action buttons.
+# Captions stay in the upper band so the full 840px width is usable.
+SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, SAFE_BOTTOM = 120, 960, 240, 820
+CAPTION_SIZE, CAPTION_STEP, CAPTION_WRAP = 51, 65, 34
 
 
 def fail(msg):
@@ -132,8 +137,9 @@ def main(argv):
         if ai_tag:
             font = next((f for f in FONTS if os.path.exists(f)), None)
             if font:
-                vf += (f",drawbox=x=40:y=60:w=104:h=62:color=black@0.55:t=fill,"
-                       f"drawtext=fontfile='{font}':text=AI:fontsize=40:fontcolor=white:x=40+(104-tw)/2:y=60+(62-th)/2")
+                vf += (f",drawbox=x={SAFE_LEFT}:y=260:w=104:h=62:color=black@0.55:t=fill,"
+                       f"drawtext=fontfile='{font}':text=AI:fontsize=40:fontcolor=white:"
+                       f"x={SAFE_LEFT}+(104-tw)/2:y=260+(62-th)/2")
         cmd += ["-t", f"{length:.3f}", "-vf", vf,
                 "-af", f"afade=t=in:d=0.04,afade=t=out:st={max(length - 0.05, 0):.3f}:d=0.05",
                 *X264, "-crf", "18", "-c:a", "aac", "-ar", "44100", "-ac", "2", part]
@@ -165,18 +171,27 @@ def main(argv):
         lines = []
         for line in raw.strip().split("\n"):
             line = EMOJI.sub("", line).strip()
-            if line: lines += textwrap.wrap(line, 34)
-        enable = f":enable='lt(t,{hook_len:.2f})'" if hook_only else ""
-        draws = []
-        for k, line in enumerate(lines):
-            tf = f"{tmp}/cap{k}.txt"
-            open(tf, "w", encoding="utf-8").write(line)
-            draws.append(f"drawtext=fontfile='{font}':textfile='{tf}':expansion=none:fontsize=66:fontcolor=white:"
-                         f"borderw=6:bordercolor=black:shadowcolor=black@0.45:shadowx=4:shadowy=5:"
-                         f"x=(w-tw)/2:y=h*0.62+{k * 86}{enable}")
-        captioned = f"{tmp}/captioned.mp4"
-        run([*FFMPEG, "-i", joined, "-vf", ",".join(draws), *X264, "-crf", "20",
-             "-c:a", "copy", captioned])
+            if line: lines += textwrap.wrap(line, CAPTION_WRAP)
+        if lines:
+            size, step = CAPTION_SIZE, CAPTION_STEP
+            height = size + (len(lines) - 1) * step
+            if height > SAFE_BOTTOM - SAFE_TOP:
+                scale = (SAFE_BOTTOM - SAFE_TOP) / height
+                size = max(24, int(size * scale))
+                step = max(size + 6, int(step * scale))
+                height = size + (len(lines) - 1) * step
+            start = max(SAFE_TOP, SAFE_BOTTOM - height)
+            enable = f":enable='lt(t,{hook_len:.2f})'" if hook_only else ""
+            draws = []
+            for k, line in enumerate(lines):
+                tf = f"{tmp}/cap{k}.txt"
+                open(tf, "w", encoding="utf-8").write(line)
+                draws.append(f"drawtext=fontfile='{font}':textfile='{tf}':expansion=none:fontsize={size}:"
+                             f"fontcolor=white:borderw=6:bordercolor=black:shadowcolor=black@0.45:shadowx=4:shadowy=5:"
+                             f"x=(w-tw)/2:y={start + k * step}{enable}")
+            captioned = f"{tmp}/captioned.mp4"
+            run([*FFMPEG, "-i", joined, "-vf", ",".join(draws), *X264, "-crf", "20",
+                 "-c:a", "copy", captioned])
 
     run([*FFMPEG, "-i", captioned, *X264, "-b:v", "4000k", "-maxrate", "4500k",
          "-bufsize", "8000k", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out])
