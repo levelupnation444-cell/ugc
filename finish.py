@@ -27,6 +27,7 @@ Needs ffmpeg and ffprobe on your PATH.
 import os, re, subprocess, sys, tempfile, textwrap
 
 FONTS = [
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "TikTokSans36pt-Black.ttf"),  # bundled
     "/System/Library/Fonts/Supplemental/Arial Bold.ttf",            # macOS
     "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf",       # Linux (ttf-mscorefonts)
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",         # Linux fallback
@@ -159,7 +160,7 @@ def main(argv):
             tf = f"{tmp}/cap{k}.txt"
             open(tf, "w", encoding="utf-8").write(line)
             draws.append(f"drawtext=fontfile='{font}':textfile='{tf}':expansion=none:fontsize=58:fontcolor=white:"
-                         f"borderw=5:bordercolor=black:x=(w-tw)/2:y=h*0.62+{k * 76}{enable}")
+                         f"borderw=5:bordercolor=black:x=(w-tw)/2:y=h*0.07+{k * 76}{enable}")
         captioned = f"{tmp}/captioned.mp4"
         run(["ffmpeg", "-v", "error", "-y", "-i", joined, "-vf", ",".join(draws), "-c:v", "libx264", "-crf", "20",
              "-c:a", "copy", captioned])

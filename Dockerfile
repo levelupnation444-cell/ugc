@@ -13,6 +13,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py finish.py ./
 COPY templates/ templates/
 COPY static/ static/
+COPY fonts/ fonts/
 
 USER video-finisher
 EXPOSE 8000
