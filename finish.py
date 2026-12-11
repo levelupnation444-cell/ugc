@@ -26,6 +26,11 @@ Needs ffmpeg and ffprobe on your PATH.
 """
 import os, re, subprocess, sys, tempfile, textwrap
 
+LOGLEVEL = os.environ.get("FFMPEG_LOGLEVEL", "error")
+FFMPEG = ["ffmpeg", "-v", LOGLEVEL, "-nostdin", "-y"]
+if LOGLEVEL != "error":
+    FFMPEG += ["-stats", "-stats_period", "1"]
+
 FONTS = [
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "TikTokSans36pt-Black.ttf"),  # bundled
     "/System/Library/Fonts/Supplemental/Arial Bold.ttf",            # macOS
@@ -44,9 +49,14 @@ def fail(msg):
 
 
 def run(cmd):
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode != 0:
-        fail(f"ffmpeg failed:\n{r.stderr.strip()[-800:]}")
+    p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    tail = b""
+    while chunk := p.stderr.read(4096):
+        tail = (tail + chunk)[-4000:]
+        sys.stderr.buffer.write(chunk.replace(b"\r", b"\n"))
+        sys.stderr.buffer.flush()
+    if p.wait() != 0:
+        fail(f"ffmpeg failed:\n{tail.decode(errors='replace').strip()[-800:]}")
 
 
 def duration(path):
@@ -110,7 +120,7 @@ def main(argv):
             length = real
         hook_len += length
         part = f"{tmp}/p{n}.mp4"
-        cmd = ["ffmpeg", "-v", "error", "-y", "-i", clip]
+        cmd = [*FFMPEG, "-i", clip]
         if audio and has_audio(audio):
             cmd += ["-i", audio, "-map", "0:v", "-map", "1:a"]
         else:
@@ -130,7 +140,7 @@ def main(argv):
 
     if demo:
         part = f"{tmp}/demo.mp4"
-        cmd = ["ffmpeg", "-v", "error", "-y", "-i", demo]
+        cmd = [*FFMPEG, "-i", demo]
         if not has_audio(demo):
             cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-shortest", "-map", "0:v", "-map", "1:a"]
         cmd += ["-vf", PLAIN, "-c:v", "libx264", "-crf", "18", "-c:a", "aac", "-ar", "44100", "-ac", "2", part]
@@ -141,7 +151,7 @@ def main(argv):
     with open(listing, "w") as f:
         f.writelines(f"file '{p}'\n" for p in parts)
     joined = f"{tmp}/joined.mp4"
-    run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", listing, "-c", "copy", joined])
+    run([*FFMPEG, "-f", "concat", "-safe", "0", "-i", listing, "-c", "copy", joined])
 
     captioned = joined
     if caption:
@@ -162,10 +172,10 @@ def main(argv):
             draws.append(f"drawtext=fontfile='{font}':textfile='{tf}':expansion=none:fontsize=58:fontcolor=white:"
                          f"borderw=5:bordercolor=black:x=(w-tw)/2:y=h*0.07+{k * 76}{enable}")
         captioned = f"{tmp}/captioned.mp4"
-        run(["ffmpeg", "-v", "error", "-y", "-i", joined, "-vf", ",".join(draws), "-c:v", "libx264", "-crf", "20",
+        run([*FFMPEG, "-i", joined, "-vf", ",".join(draws), "-c:v", "libx264", "-crf", "20",
              "-c:a", "copy", captioned])
 
-    run(["ffmpeg", "-v", "error", "-y", "-i", captioned, "-c:v", "libx264", "-b:v", "4000k", "-maxrate", "4500k",
+    run([*FFMPEG, "-i", captioned, "-c:v", "libx264", "-b:v", "4000k", "-maxrate", "4500k",
          "-bufsize", "8000k", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out])
     print(f"done: {out}  (hooks {hook_len:.1f}s)")
 

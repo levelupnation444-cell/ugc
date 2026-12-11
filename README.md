@@ -10,6 +10,8 @@ In Coolify, assign your domain to the `video-finisher` service. Enter `https://y
 
 You can add up to eight hooks in playback order, supply replacement audio per hook, and append a demo with its original sound. Hooks without replacement audio are silent. The caption and AI tag are optional. The app accepts up to 250 MB of uploads per request and allows up to 10 minutes for processing.
 
+Processing runs as a background job, and the page streams FFmpeg's log while it works. Finished jobs stay available under the server's temporary directory for two hours, then are removed automatically.
+
 The backend runs `finish.py` with FFmpeg. Captions use the bundled TikTok Sans Black font (`fonts/`, SIL Open Font License). The script also works from the terminal if `ffmpeg` and `ffprobe` are installed:
 
 ```sh

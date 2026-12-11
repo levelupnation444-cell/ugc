@@ -7,10 +7,12 @@ const status = document.querySelector("#status");
 const progressPanel = document.querySelector("#progress-panel");
 const progress = document.querySelector("#progress");
 const progressPercent = document.querySelector("#progress-percent");
+const logPanel = document.querySelector("#log-panel");
+const log = document.querySelector("#log");
 const result = document.querySelector("#result");
 const preview = document.querySelector("#preview");
 const download = document.querySelector("#download");
-let videoUrl;
+const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 function updateHooks() {
   const count = hooks.children.length;
@@ -54,34 +56,54 @@ function updateProgress(event) {
   }
 }
 
-function processVideo(body) {
+function appendLog(text) {
+  if (!text) return;
+  const pinned = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+  log.textContent += text;
+  if (pinned || log.scrollHeight <= log.clientHeight) log.scrollTop = log.scrollHeight;
+}
+
+function uploadVideo(body) {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
-    let receiving = false;
     request.open("POST", form.action);
-    request.responseType = "blob";
+    request.responseType = "json";
     request.upload.addEventListener("progress", updateProgress);
-    request.upload.addEventListener("load", () => showPhase("Processing your video…"));
-    request.addEventListener("progress", (event) => {
-      if (request.status >= 200 && request.status < 300) {
-        if (!receiving) {
-          receiving = true;
-          showPhase("Receiving your finished video…");
-        }
-        updateProgress(event);
-      }
-    });
+    request.upload.addEventListener("load", () => showPhase("Reading the uploads…"));
     request.addEventListener("error", () => reject(new Error("Connection lost. Try uploading again.")));
-    request.addEventListener("load", async () => {
-      if (request.status >= 200 && request.status < 300) {
-        resolve(request.response);
+    request.addEventListener("load", () => {
+      if (request.status === 202 && request.response?.id) {
+        resolve(request.response.id);
       } else {
-        const error = await request.response?.text().then(JSON.parse).catch(() => null);
-        reject(new Error(error?.error || `The server returned an error (${request.status}).`));
+        reject(new Error(request.response?.error || `The server returned an error (${request.status}).`));
       }
     });
     request.send(body);
   });
+}
+
+async function followJob(id) {
+  const endpoint = `/api/jobs/${id}`;
+  let offset = 0;
+  let failures = 0;
+  for (;;) {
+    let job;
+    try {
+      const response = await fetch(`${endpoint}?offset=${offset}`, { cache: "no-store" });
+      if (!response.ok) throw new Error(`Could not read the job status (${response.status}).`);
+      job = await response.json();
+      failures = 0;
+    } catch (error) {
+      if (++failures >= 4) throw error;
+      await wait(700);
+      continue;
+    }
+    appendLog(job.log);
+    offset = job.offset;
+    if (job.state === "done") return job.download;
+    if (job.state === "error") throw new Error(job.error || "Processing failed.");
+    await wait(700);
+  }
 }
 
 form.addEventListener("submit", async (event) => {
@@ -89,19 +111,20 @@ form.addEventListener("submit", async (event) => {
   const body = new FormData(form);
   controls.disabled = true;
   result.hidden = true;
-  if (videoUrl) {
-    preview.removeAttribute("src");
-    preview.load();
-    download.removeAttribute("href");
-    URL.revokeObjectURL(videoUrl);
-    videoUrl = undefined;
-  }
+  preview.removeAttribute("src");
+  preview.load();
+  download.removeAttribute("href");
+  log.textContent = "";
+  logPanel.hidden = false;
+  logPanel.scrollIntoView({ block: "nearest" });
   status.dataset.error = "false";
   showPhase("Uploading your video…");
   progressPanel.hidden = false;
 
   try {
-    videoUrl = URL.createObjectURL(await processVideo(body));
+    const id = await uploadVideo(body);
+    showPhase("Processing your video…");
+    const videoUrl = await followJob(id);
     preview.src = videoUrl;
     download.href = videoUrl;
     result.hidden = false;
