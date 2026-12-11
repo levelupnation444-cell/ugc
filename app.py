@@ -13,6 +13,16 @@ app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024
 SCRIPT = Path(__file__).resolve().with_name("finish.py")
 MAX_HOOKS = 8
 PROCESS_TIMEOUT = 600
+MEDIA_FORMATS = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpeg,mpegts,flv,mp3,wav,aac,ogg,flac,aiff"
+
+
+def save_media(upload, path):
+    upload.save(path)
+    # Keep playlists and other inputs that can reference external media out of finish.py.
+    subprocess.run(
+        ["ffprobe", "-v", "error", "-protocol_whitelist", "file", "-format_whitelist", MEDIA_FORMATS, path],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=10,
+    )
 
 
 @app.get("/")
@@ -52,19 +62,19 @@ def finish_video():
         command = [sys.executable, str(SCRIPT), str(output)]
         for index, (hook, length) in enumerate(zip(hooks, lengths), start=1):
             clip_path = work / f"hook-{index}"
-            hook.save(clip_path)
+            save_media(hook, clip_path)
             segment = f"{clip_path}:{length}"
             sound = request.files.get(f"audio-{index}")
             if sound and sound.filename:
                 audio_path = work / f"audio-{index}"
-                sound.save(audio_path)
+                save_media(sound, audio_path)
                 segment += f":{audio_path}"
             command.append(segment)
 
         demo = request.files.get("demo")
         if demo and demo.filename:
             demo_path = work / "demo"
-            demo.save(demo_path)
+            save_media(demo, demo_path)
             command.extend(["--demo", str(demo_path)])
         if caption:
             caption_path = work / "caption.txt"
@@ -76,7 +86,7 @@ def finish_video():
 
         with subprocess.Popen(command, cwd=work, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                               text=True, errors="replace", start_new_session=True,
-                              env={**os.environ, "TMPDIR": str(work), "FINISH_UPLOADS": "1"}) as process:
+                              env={**os.environ, "TMPDIR": str(work)}) as process:
             try:
                 _, stderr = process.communicate(timeout=PROCESS_TIMEOUT)
             except subprocess.TimeoutExpired:
@@ -92,6 +102,8 @@ def finish_video():
         response.direct_passthrough = False
         response.call_on_close(job.cleanup)
         return response
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return jsonify(error="Could not read an upload. Check that each clip plays and is a supported media file."), 422
     finally:
         if response is None:
             job.cleanup()

@@ -1,164 +1,173 @@
 #!/usr/bin/env python3
-"""Finish reaction hooks into a ready-to-post vertical video.
+"""Finish AI reaction hooks into a ready-to-post vertical video.
+
+What it does, in order:
+  1. Trims each AI hook to the length you give (the model usually adds a few frames at the end).
+  2. Grades it like a phone video: 1080x1920, 30 fps, a little less saturation, film grain, light sharpening.
+  3. Puts audio under it (a sound you own, the reference clip you filmed, or silence).
+  4. Joins the hooks one after another, then your app demo with a hard cut.
+  5. Burns the caption in TikTok style (white, black outline). It stays on through the demo,
+     like the originals do. Use --caption-hook-only if your demo already has text in that spot.
+  6. Re-encodes a second time at 4 Mbps so it looks like a re-uploaded phone video.
 
 Usage:
   python3 finish.py out.mp4 --caption caption.txt hook1.mp4:2.8 hook2.mp4:3.0:sound.mp4 --demo demo.mp4
 
-  hook.mp4:LEN[:AUDIO]   Trim to LEN seconds; use AUDIO from second zero, or silence.
-  --caption FILE         Burn in a UTF-8 caption near the top. Long lines wrap; emoji are removed.
-  --demo FILE            Append your app demo, with its own sound.
-  --caption-hook-only    Show the caption only over the hooks.
-  --ai-tag               Put a small AI tag in the corner of the hooks.
+  hook.mp4:LEN[:AUDIO]   LEN = seconds to keep (2 to 3 is the sweet spot). AUDIO = any file with sound,
+                         read from second 0. Leave AUDIO out for silence.
+  --caption FILE         the caption, 2 or 3 short lines. Long lines are wrapped for you.
+                         Emoji can't be drawn by ffmpeg: add them in TikTok's text tool or any editing app instead.
+  --demo FILE            your app demo, with its own sound. Added after the hooks.
+  --caption-hook-only    show the caption only over the hooks.
+  --ai-tag               put a small "AI" tag in the corner of the hooks (recommended when you share the video
+                         outside your own ad account).
 
-Requires ffmpeg and ffprobe on PATH.
+Needs ffmpeg and ffprobe on your PATH.
 """
-
-import argparse
-import math
-import os
-from pathlib import Path
-import re
-import subprocess
-import tempfile
-import textwrap
+import os, re, subprocess, sys, tempfile, textwrap
 
 FONTS = [
-    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-    "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-    "C:/Windows/Fonts/arialbd.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",            # macOS
+    "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf",       # Linux (ttf-mscorefonts)
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",         # Linux fallback
+    "C:/Windows/Fonts/arialbd.ttf",                                 # Windows
 ]
-PORTRAIT = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30"
-GRADE = PORTRAIT + ",eq=saturation=0.96:contrast=1.02,noise=c0s=5:c0f=t+u:c1s=2:c1f=t,unsharp=3:3:0.2,format=yuv420p"
-PLAIN = PORTRAIT + ",format=yuv420p"
+GRADE = ("scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,"
+         "eq=saturation=0.96:contrast=1.02,noise=c0s=5:c0f=t+u:c1s=2:c1f=t,unsharp=3:3:0.2,format=yuv420p")
+PLAIN = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p"
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]")
-FFMPEG = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-filter_threads", "2"]
-ENCODE = ["-c:v", "libx264", "-threads:v", "2"]
-PART_ENCODING = ENCODE + ["-crf", "18", "-c:a", "aac", "-ar", "44100", "-ac", "2"]
-SILENCE = ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
-# Uploaded inputs must be self-contained media, not playlists or concat scripts.
-UPLOAD_INPUT = [
-    "-protocol_whitelist", "file",
-    "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpeg,mpegts,flv,mp3,wav,aac,ogg,flac,aiff",
-]
+
+
+def fail(msg):
+    sys.exit(f"error: {msg}\nrun with --help for usage")
 
 
 def run(cmd):
-    result = subprocess.run(cmd, capture_output=True, text=True, errors="replace")
-    if result.returncode:
-        raise SystemExit(f"{cmd[0]} failed: {result.stderr.strip()[-800:]}")
-    return result.stdout.strip()
-
-
-def input_options():
-    return UPLOAD_INPUT if os.environ.get("FINISH_UPLOADS") == "1" else []
-
-
-def probe(path, *options):
-    return run(["ffprobe", "-v", "error", *input_options(), *options, "-of", "csv=p=0", path])
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        fail(f"ffmpeg failed:\n{r.stderr.strip()[-800:]}")
 
 
 def duration(path):
-    for options in (("-select_streams", "V:0", "-show_entries", "stream=duration"),
-                    ("-show_entries", "format=duration")):
-        try:
-            length = float(probe(path, *options))
-        except ValueError:
-            continue
-        if math.isfinite(length) and length > 0:
-            return length
-    raise SystemExit(f"Can't read the duration of {Path(path).name}.")
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                       capture_output=True, text=True)
+    try:
+        return float(r.stdout.strip())
+    except ValueError:
+        fail(f"can't read {path}")
 
 
 def has_audio(path):
-    return bool(probe(path, "-select_streams", "a:0", "-show_entries", "stream=index"))
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
+                        "-of", "csv=p=0", path], capture_output=True, text=True)
+    return bool(r.stdout.strip())
 
 
-def parse_seg(segment):
-    # Find the length without breaking Windows drive letters.
-    parts = segment.split(":")
+def parse_seg(seg):
+    # file:LEN[:AUDIO], safe for Windows paths like C:\clips\a.mp4:2.8:C:\s.mp4
+    parts = seg.split(":")
     for i in range(1, len(parts)):
         try:
             length = float(parts[i])
         except ValueError:
             continue
-        if math.isfinite(length) and length > 0:
-            return ":".join(parts[:i]), length, ":".join(parts[i + 1:]) or None
-        break
-    raise argparse.ArgumentTypeError("Use a positive trim length, like hook.mp4:2.8.")
+        clip, audio = ":".join(parts[:i]), ":".join(parts[i + 1:]) or None
+        return clip, length, audio
+    fail(f"'{seg}' needs a length, like hook.mp4:2.8")
 
 
-def finish(args, work):
-    font = next((font for font in FONTS if Path(font).is_file()), None)
-    parts = []
-    hook_len = 0
-    for index, (clip, length, audio) in enumerate(args.hooks):
-        length = min(length, duration(clip))
+def main(argv):
+    if not argv or "-h" in argv or "--help" in argv:
+        print(__doc__); return
+    out, rest = argv[0], argv[1:]
+    caption = demo = None
+    hook_only = ai_tag = False
+    segs, i = [], 0
+    while i < len(rest):
+        a = rest[i]
+        if a in ("--caption", "--demo"):
+            if i + 1 >= len(rest): fail(f"{a} needs a file")
+            if a == "--caption": caption = rest[i + 1]
+            else: demo = rest[i + 1]
+            i += 2
+        elif a == "--caption-hook-only": hook_only = True; i += 1
+        elif a == "--ai-tag": ai_tag = True; i += 1
+        else: segs.append(a); i += 1
+    if not segs: fail("add at least one hook, like hook.mp4:2.8")
+    for f in [caption, demo]:
+        if f and not os.path.exists(f): fail(f"file not found: {f}")
+
+    tmp = tempfile.mkdtemp()
+    parts, hook_len = [], 0.0
+    for n, seg in enumerate(segs):
+        clip, length, audio = parse_seg(seg)
+        for f in [clip, audio]:
+            if f and not os.path.exists(f): fail(f"file not found: {f}")
+        real = duration(clip)
+        if length > real + 0.01:
+            print(f"note: {clip} is only {real:.2f}s, using that instead of {length}s")
+            length = real
         hook_len += length
-        part = work / f"p{index}.mp4"
-        source = [*input_options(), "-i", audio] if audio and has_audio(audio) else SILENCE
-        grade = GRADE
-        if args.ai_tag and font:
-            grade += (f",drawbox=x=40:y=60:w=104:h=62:color=black@0.55:t=fill,"
-                      f"drawtext=fontfile='{font}':text=AI:fontsize=40:fontcolor=white:x=40+(104-tw)/2:y=60+(62-th)/2")
-        run([*FFMPEG, *input_options(), "-i", clip, *source, "-map", "0:V:0", "-map", "1:a:0",
-             "-t", f"{length:.3f}", "-shortest", "-vf", grade, "-af",
-             f"apad,afade=t=in:d=0.04,afade=t=out:st={max(length - 0.05, 0):.3f}:d=0.05",
-             *PART_ENCODING, part])
-        parts.append(part)
-
-    if args.demo:
-        part = work / "demo.mp4"
-        cmd = [*FFMPEG, *input_options(), "-i", args.demo]
-        if has_audio(args.demo):
-            cmd += ["-map", "0:V:0", "-map", "0:a:0"]
+        part = f"{tmp}/p{n}.mp4"
+        cmd = ["ffmpeg", "-v", "error", "-y", "-i", clip]
+        if audio and has_audio(audio):
+            cmd += ["-i", audio, "-map", "0:v", "-map", "1:a"]
         else:
-            cmd += [*SILENCE, "-map", "0:V:0", "-map", "1:a:0"]
-        run([*cmd, "-t", f"{duration(args.demo):.3f}", "-shortest", "-vf", PLAIN,
-             "-af", "apad", *PART_ENCODING, part])
+            if audio: print(f"note: {audio} has no sound, using silence")
+            cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-map", "0:v", "-map", "1:a"]
+        vf = GRADE
+        if ai_tag:
+            font = next((f for f in FONTS if os.path.exists(f)), None)
+            if font:
+                vf += (f",drawbox=x=40:y=60:w=104:h=62:color=black@0.55:t=fill,"
+                       f"drawtext=fontfile='{font}':text=AI:fontsize=40:fontcolor=white:x=40+(104-tw)/2:y=60+(62-th)/2")
+        cmd += ["-t", f"{length:.3f}", "-vf", vf,
+                "-af", f"afade=t=in:d=0.04,afade=t=out:st={max(length - 0.05, 0):.3f}:d=0.05",
+                "-c:v", "libx264", "-crf", "18", "-c:a", "aac", "-ar", "44100", "-ac", "2", part]
+        run(cmd)
         parts.append(part)
 
-    listing = work / "list.txt"
-    listing.write_text("".join(f"file '{part.name}'\n" for part in parts), encoding="utf-8")
-    joined = work / "joined.mp4"
-    run([*FFMPEG, "-f", "concat", "-i", listing, "-c", "copy", joined])
+    if demo:
+        part = f"{tmp}/demo.mp4"
+        cmd = ["ffmpeg", "-v", "error", "-y", "-i", demo]
+        if not has_audio(demo):
+            cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-shortest", "-map", "0:v", "-map", "1:a"]
+        cmd += ["-vf", PLAIN, "-c:v", "libx264", "-crf", "18", "-c:a", "aac", "-ar", "44100", "-ac", "2", part]
+        run(cmd)
+        parts.append(part)
+
+    listing = f"{tmp}/list.txt"
+    with open(listing, "w") as f:
+        f.writelines(f"file '{p}'\n" for p in parts)
+    joined = f"{tmp}/joined.mp4"
+    run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", listing, "-c", "copy", joined])
 
     captioned = joined
-    if args.caption:
-        raw = EMOJI.sub("", Path(args.caption).read_text(encoding="utf-8"))
-        lines = [wrapped for line in raw.splitlines() for wrapped in textwrap.wrap(line.strip(), 31)]
-        if lines:
-            if not font:
-                raise SystemExit("No bold font found. Install DejaVu Sans Bold or edit FONTS.")
-            enable = f":enable='lt(t,{hook_len:.2f})'" if args.caption_hook_only else ""
-            draws = []
-            for index, line in enumerate(lines):
-                textfile = work / f"cap{index}.txt"
-                textfile.write_text(line, encoding="utf-8")
-                draws.append(f"drawtext=fontfile='{font}':textfile='{textfile}':expansion=none:fontsize=58:"
-                             f"fontcolor=white:borderw=5:bordercolor=black:x=(w-tw)/2:y=h*0.16+{index * 76}{enable}")
-            captioned = work / "captioned.mp4"
-            run([*FFMPEG, "-i", joined, "-vf", ",".join(draws), *ENCODE, "-crf", "20",
-                 "-c:a", "copy", captioned])
+    if caption:
+        font = next((f for f in FONTS if os.path.exists(f)), None)
+        if not font: fail("no bold font found, edit FONTS at the top of this file")
+        raw = open(caption, encoding="utf-8").read()
+        if EMOJI.search(raw):
+            print("note: emoji removed from the caption (ffmpeg can't draw them), add them in your editor's text tool")
+        lines = []
+        for line in raw.strip().split("\n"):
+            line = EMOJI.sub("", line).strip()
+            if line: lines += textwrap.wrap(line, 31)
+        enable = f":enable='lt(t,{hook_len:.2f})'" if hook_only else ""
+        draws = []
+        for k, line in enumerate(lines):
+            tf = f"{tmp}/cap{k}.txt"
+            open(tf, "w", encoding="utf-8").write(line)
+            draws.append(f"drawtext=fontfile='{font}':textfile='{tf}':expansion=none:fontsize=58:fontcolor=white:"
+                         f"borderw=5:bordercolor=black:x=(w-tw)/2:y=h*0.62+{k * 76}{enable}")
+        captioned = f"{tmp}/captioned.mp4"
+        run(["ffmpeg", "-v", "error", "-y", "-i", joined, "-vf", ",".join(draws), "-c:v", "libx264", "-crf", "20",
+             "-c:a", "copy", captioned])
 
-    run([*FFMPEG, "-i", captioned, *ENCODE, "-b:v", "4000k", "-maxrate", "4500k",
-         "-bufsize", "8000k", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", args.output])
-    print(f"done: {args.output} (hooks {hook_len:.1f}s)")
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("output")
-    parser.add_argument("hooks", nargs="+", type=parse_seg)
-    parser.add_argument("--caption")
-    parser.add_argument("--demo")
-    parser.add_argument("--caption-hook-only", action="store_true")
-    parser.add_argument("--ai-tag", action="store_true")
-    args = parser.parse_intermixed_args()
-    with tempfile.TemporaryDirectory(prefix="finish-") as directory:
-        finish(args, Path(directory))
+    run(["ffmpeg", "-v", "error", "-y", "-i", captioned, "-c:v", "libx264", "-b:v", "4000k", "-maxrate", "4500k",
+         "-bufsize", "8000k", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out])
+    print(f"done: {out}  (hooks {hook_len:.1f}s)")
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])
