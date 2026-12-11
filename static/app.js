@@ -4,6 +4,9 @@ const hooks = document.querySelector("#hooks");
 const template = document.querySelector("#hook-template");
 const addHookButton = document.querySelector("#add-hook");
 const status = document.querySelector("#status");
+const progressPanel = document.querySelector("#progress-panel");
+const progress = document.querySelector("#progress");
+const progressPercent = document.querySelector("#progress-percent");
 const result = document.querySelector("#result");
 const preview = document.querySelector("#preview");
 const download = document.querySelector("#download");
@@ -37,6 +40,50 @@ function addHook() {
 addHookButton.addEventListener("click", () => addHook().focus());
 addHook();
 
+function showPhase(message) {
+  status.textContent = message;
+  progress.removeAttribute("value");
+  progressPercent.textContent = "";
+}
+
+function updateProgress(event) {
+  if (event.lengthComputable && event.total > 0) {
+    const percent = Math.round(100 * event.loaded / event.total);
+    progress.value = percent;
+    progressPercent.textContent = `${percent}%`;
+  }
+}
+
+function processVideo(body) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    let receiving = false;
+    request.open("POST", form.action);
+    request.responseType = "blob";
+    request.upload.addEventListener("progress", updateProgress);
+    request.upload.addEventListener("load", () => showPhase("Processing your video…"));
+    request.addEventListener("progress", (event) => {
+      if (request.status >= 200 && request.status < 300) {
+        if (!receiving) {
+          receiving = true;
+          showPhase("Receiving your finished video…");
+        }
+        updateProgress(event);
+      }
+    });
+    request.addEventListener("error", () => reject(new Error("Connection lost. Try uploading again.")));
+    request.addEventListener("load", async () => {
+      if (request.status >= 200 && request.status < 300) {
+        resolve(request.response);
+      } else {
+        const error = await request.response?.text().then(JSON.parse).catch(() => null);
+        reject(new Error(error?.error || `The server returned an error (${request.status}).`));
+      }
+    });
+    request.send(body);
+  });
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const body = new FormData(form);
@@ -50,15 +97,11 @@ form.addEventListener("submit", async (event) => {
     videoUrl = undefined;
   }
   status.dataset.error = "false";
-  status.textContent = "Uploading and processing your video…";
+  showPhase("Uploading your video…");
+  progressPanel.hidden = false;
 
   try {
-    const response = await fetch(form.action, { method: "POST", body });
-    if (!response.ok) {
-      const error = await response.json().catch(() => null);
-      throw new Error(error?.error || `The server returned an error (${response.status}).`);
-    }
-    videoUrl = URL.createObjectURL(await response.blob());
+    videoUrl = URL.createObjectURL(await processVideo(body));
     preview.src = videoUrl;
     download.href = videoUrl;
     result.hidden = false;
@@ -67,6 +110,7 @@ form.addEventListener("submit", async (event) => {
     status.dataset.error = "true";
     status.textContent = error.message;
   } finally {
+    progressPanel.hidden = true;
     controls.disabled = false;
   }
 });

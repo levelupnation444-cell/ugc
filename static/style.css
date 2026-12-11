@@ -40,4 +40,7 @@ button:disabled { opacity: .6; cursor: default; }
 small { margin-left: .5rem; }
 #status:not(:empty) { margin: 1rem 0; }
 #status[data-error="true"] { color: #bc3434; }
+#progress-panel { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+progress { flex: 1; min-width: 0; height: 1rem; accent-color: #2854cd; }
+#progress-percent { font-variant-numeric: tabular-nums; }
 video { display: block; width: 100%; max-width: 18rem; margin: .75rem 0; background: #111; }

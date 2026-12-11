@@ -5,7 +5,7 @@ Usage:
   python3 finish.py out.mp4 --caption caption.txt hook1.mp4:2.8 hook2.mp4:3.0:sound.mp4 --demo demo.mp4
 
   hook.mp4:LEN[:AUDIO]   Trim to LEN seconds; use AUDIO from second zero, or silence.
-  --caption FILE         Burn in a UTF-8 caption. Long lines wrap; emoji are removed.
+  --caption FILE         Burn in a UTF-8 caption near the top. Long lines wrap; emoji are removed.
   --demo FILE            Append your app demo, with its own sound.
   --caption-hook-only    Show the caption only over the hooks.
   --ai-tag               Put a small AI tag in the corner of the hooks.
@@ -137,7 +137,7 @@ def finish(args, work):
                 textfile = work / f"cap{index}.txt"
                 textfile.write_text(line, encoding="utf-8")
                 draws.append(f"drawtext=fontfile='{font}':textfile='{textfile}':expansion=none:fontsize=58:"
-                             f"fontcolor=white:borderw=5:bordercolor=black:x=(w-tw)/2:y=h*0.62+{index * 76}{enable}")
+                             f"fontcolor=white:borderw=5:bordercolor=black:x=(w-tw)/2:y=h*0.16+{index * 76}{enable}")
             captioned = work / "captioned.mp4"
             run([*FFMPEG, "-i", joined, "-vf", ",".join(draws), *ENCODE, "-crf", "20",
                  "-c:a", "copy", captioned])

@@ -25,7 +25,7 @@
           <label>Demo video <span>(optional, plays after the hooks)</span>
             <input type="file" name="demo" accept="video/*,.mkv">
           </label>
-          <label>Caption <span>(optional)</span>
+          <label>Top caption <span>(optional)</span>
             <textarea name="caption" rows="3" maxlength="500" placeholder="Write two or three short lines"></textarea>
           </label>
           <label class="check"><input type="checkbox" name="caption-hook-only"> Show caption only over hooks</label>
@@ -36,6 +36,10 @@
         <small>250 MB total upload limit.</small>
       </fieldset>
       <p id="status" role="status" aria-live="polite"></p>
+      <div id="progress-panel" hidden>
+        <progress id="progress" max="100" aria-labelledby="status"></progress>
+        <span id="progress-percent" aria-hidden="true"></span>
+      </div>
     </form>
 
     <section id="result" hidden>
