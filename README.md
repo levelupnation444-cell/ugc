@@ -1,4 +1,4 @@
-# Video Finisher
+# Organic UGC
 
 ```sh
 docker compose up --build
