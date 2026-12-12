@@ -1,0 +1,8 @@
+node_modules/
+index.html
+assets/hook.mp4
+assets/demo.mp4
+assets/content.js
+samples/*.mp4
+renders/
+.hyperframes/

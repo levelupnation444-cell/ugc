@@ -19,3 +19,14 @@ The backend runs `finish.py` with FFmpeg. Captions use the bundled TikTok Sans B
 ```sh
 python3 finish.py finished.mp4 hook.mp4:2.8 --caption caption.txt --demo demo.mp4
 ```
+
+## HyperFrames composition
+
+A standalone [HyperFrames](https://hyperframes.heygen.com) project lives in `hyperframes/`. It renders a 2.1s graded hook, a safe-area TikTok Sans caption, and the demo that follows. See [`hyperframes/README.md`](hyperframes/README.md); the quickest path is:
+
+```sh
+cd hyperframes
+npm run sample
+npm run check
+npm run render
+```

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en" data-resolution="portrait">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script src="assets/content.js"></script>
+    <style>
+      @font-face {
+        font-family: "TikTok Sans";
+        src: url("assets/TikTokSans36pt-Black.ttf") format("truetype");
+        font-weight: 900;
+        font-style: normal;
+      }
+
+      :root {
+        --ground: #000;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #000;
+      }
+
+      #root {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+      }
+
+      .clip {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      video.clip {
+        object-fit: cover;
+        object-position: center;
+      }
+
+      #hook {
+        z-index: 0;
+      }
+
+      #demo {
+        z-index: 1;
+      }
+
+      /* TikTok's 9:16 clear area, 1080x1920. The upper band is x 120..960,
+         y 240..840; the lower band steps the right edge in to x 780. */
+      .caption-host {
+        z-index: 3;
+      }
+
+      #ai-tag {
+        left: 120px;
+        top: 260px;
+        width: 104px;
+        height: 62px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 4;
+        border-radius: 8px;
+        background: rgba(0, 0, 0, 0.55);
+        color: #fff;
+        font-family: "TikTok Sans", sans-serif;
+        font-weight: 900;
+        font-size: 40px;
+        line-height: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="__TOTAL_DURATION__"
+      data-width="1080"
+      data-height="1920"
+    >
+      <video
+        id="hook"
+        class="clip"
+        src="assets/hook.mp4"
+        data-start="0"
+        data-duration="__HOOK_DURATION__"
+        data-has-audio="true"
+        preload="auto"
+        playsinline
+      ></video>
+
+      <video
+        id="demo"
+        class="clip"
+        src="assets/demo.mp4"
+        data-start="__HOOK_DURATION__"
+        data-duration="__DEMO_DURATION__"
+        data-has-audio="true"
+        preload="auto"
+        playsinline
+      ></video>
+
+      <div
+        id="hook-caption"
+        class="clip caption-host"
+        data-track-kind="captions"
+        data-composition-id="hook-caption"
+        data-composition-src="compositions/hook-caption.html"
+        data-start="0"
+        data-duration="__HOOK_DURATION__"
+      ></div>
+
+      <div id="ai-tag" class="clip" data-start="0" data-duration="__HOOK_DURATION__">AI</div>
+    </div>
+
+    <script>
+      const aiTag = document.getElementById("ai-tag");
+      aiTag.style.display = window.HF_AI_TAG ? "flex" : "none";
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

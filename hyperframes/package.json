@@ -1,0 +1,14 @@
+{
+  "name": "hyperframes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx --yes hyperframes@0.10.36 preview",
+    "check": "npx --yes hyperframes@0.10.36 check --safe-zone tiktok",
+    "sample": "python3 scripts/make_samples.py && python3 scripts/prepare.py --hook samples/hook.mp4 --demo samples/demo.mp4 --caption samples/caption.txt",
+    "prepare": "python3 scripts/prepare.py",
+    "snapshot": "npx --yes hyperframes@0.10.36 snapshot --at 1,2.5",
+    "render": "npx --yes hyperframes@0.10.36 render",
+    "share": "npx --yes hyperframes@0.10.36 share"
+  }
+}
