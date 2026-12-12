@@ -18,8 +18,10 @@ const captionInput = document.querySelector('textarea[name="caption"]');
 const captionY = document.querySelector("#caption-y");
 const captionYValue = document.querySelector("#caption-y-value");
 const captionPreviewText = document.querySelector("#caption-preview-text");
+const captionPreviewVideo = document.querySelector("#caption-preview-video");
 const resetCaptionY = document.querySelector("#reset-caption-y");
 const CAPTION_Y_KEY = "videoFinisher.captionY";
+let previewVideoUrl;
 const SAMPLE_CAPTION = [
   "you’re telling me I can know if my",
   "video will GO VIRAL BEFORE",
@@ -52,6 +54,33 @@ function updateCaptionPreview() {
   );
 }
 
+function refreshHookPreview() {
+  const input = Array.from(hooks.querySelectorAll('input[name="hook"]')).find(
+    (element) => element.files?.length,
+  );
+  if (previewVideoUrl) {
+    URL.revokeObjectURL(previewVideoUrl);
+    previewVideoUrl = undefined;
+  }
+  if (!input) {
+    captionPreviewVideo.hidden = true;
+    captionPreviewVideo.removeAttribute("src");
+    captionPreviewVideo.load();
+    return;
+  }
+  previewVideoUrl = URL.createObjectURL(input.files[0]);
+  captionPreviewVideo.hidden = false;
+  captionPreviewVideo.src = previewVideoUrl;
+  captionPreviewVideo.load();
+  captionPreviewVideo.addEventListener(
+    "loadeddata",
+    () => {
+      captionPreviewVideo.currentTime = Math.min(0.4, (captionPreviewVideo.duration || 1) / 2);
+    },
+    { once: true },
+  );
+}
+
 function applyCaptionY(value, persist) {
   const position = clampCaptionY(value);
   if (!Number.isFinite(position)) return;
@@ -78,6 +107,12 @@ try {
 captionY.addEventListener("input", () => applyCaptionY(captionY.value, true));
 captionInput.addEventListener("input", updateCaptionPreview);
 resetCaptionY.addEventListener("click", () => applyCaptionY(captionY.defaultValue, true));
+hooks.addEventListener("change", (event) => {
+  if (event.target.matches('input[name="hook"]')) refreshHookPreview();
+});
+captionPreviewVideo.addEventListener("error", () => {
+  captionPreviewVideo.hidden = true;
+});
 
 function updateHooks() {
   const count = hooks.children.length;
@@ -97,6 +132,7 @@ function addHook() {
   hook.querySelector(".remove").addEventListener("click", () => {
     hook.remove();
     updateHooks();
+    refreshHookPreview();
     addHookButton.focus();
   });
   hooks.append(hook);
