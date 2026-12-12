@@ -53,7 +53,7 @@ The render is written under `renders/`.
 
 Safe-area geometry is TikTok's clear area from HyperFrames, scaled to 1080x1920:
 the upper band is x 120–960 and y 240–840; below y 840 the right edge steps in to 780.
-The caption block is bottom-aligned at y 820 inside the upper band.
+The caption block is bottom-aligned at y 740 inside the upper band.
 
 ## Files
 

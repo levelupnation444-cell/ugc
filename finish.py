@@ -47,7 +47,7 @@ EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]")
 # TikTok's 9:16 clear area, scaled to 1080x1920. Above y=840 it spans x=120..960;
 # below that, the right edge steps in to x=780 for the platform's action buttons.
 # Captions stay in the upper band so the full 840px width is usable.
-SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, SAFE_BOTTOM = 120, 960, 240, 820
+SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, SAFE_BOTTOM = 120, 960, 240, 760
 CAPTION_SIZE, CAPTION_STEP, CAPTION_WRAP = 51, 65, 34
 
 
