@@ -18,6 +18,9 @@ app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024
 SCRIPT = Path(__file__).resolve().with_name("finish.py")
 MAX_HOOKS = 8
 HOOK_SECONDS = 2.1
+CAPTION_Y_MIN = 500
+CAPTION_Y_MAX = 840
+CAPTION_Y_DEFAULT = 760
 PROCESS_TIMEOUT = 600
 JOB_RETENTION = 2 * 60 * 60
 JOB_ID = re.compile(r"[0-9a-f]{32}")
@@ -119,7 +122,13 @@ def run_job(job, command):
 
 @app.get("/")
 def index():
-    return render_template("index.html", max_hooks=MAX_HOOKS)
+    return render_template(
+        "index.html",
+        max_hooks=MAX_HOOKS,
+        caption_y_min=CAPTION_Y_MIN,
+        caption_y_max=CAPTION_Y_MAX,
+        caption_y_default=CAPTION_Y_DEFAULT,
+    )
 
 
 @app.errorhandler(413)
@@ -138,6 +147,12 @@ def finish_video():
     caption = request.form.get("caption", "").strip()
     if len(caption) > 500:
         return jsonify(error="The caption must be 500 characters or fewer."), 400
+    try:
+        caption_y = float(request.form.get("caption-y", CAPTION_Y_DEFAULT))
+    except ValueError:
+        return jsonify(error="Caption position must be a number."), 400
+    if not CAPTION_Y_MIN <= caption_y <= CAPTION_Y_MAX:
+        return jsonify(error=f"Caption position must be between {CAPTION_Y_MIN} and {CAPTION_Y_MAX}."), 400
 
     cleanup_old_jobs()
     job = JOBS / uuid4().hex
@@ -165,6 +180,7 @@ def finish_video():
             caption_path = job / "caption.txt"
             caption_path.write_text(caption, encoding="utf-8")
             command.extend(["--caption", str(caption_path)])
+        command.extend(["--caption-y", f"{caption_y:.0f}"])
         for option in ("caption-hook-only", "ai-tag"):
             if request.form.get(option) == "on":
                 command.append(f"--{option}")

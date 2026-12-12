@@ -17,6 +17,7 @@ Usage:
                          read from second 0. Leave AUDIO out for silence.
   --caption FILE         the caption, 2 or 3 short lines. Long lines are wrapped for you.
                          Emoji can't be drawn by ffmpeg: add them in TikTok's text tool or any editing app instead.
+  --caption-y PX         bottom of the caption block, 500..840 in 1080x1920 pixels (default 760).
   --demo FILE            your app demo, with its own sound. Added after the hooks.
   --caption-hook-only    show the caption only over the hooks.
   --ai-tag               put a small "AI" tag in the corner of the hooks (recommended when you share the video
@@ -48,6 +49,7 @@ EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]")
 # below that, the right edge steps in to x=780 for the platform's action buttons.
 # Captions stay in the upper band so the full 840px width is usable.
 SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, SAFE_BOTTOM = 120, 960, 240, 760
+SAFE_AREA_BOTTOM = 840
 CAPTION_SIZE, CAPTION_STEP, CAPTION_WRAP = 51, 65, 34
 
 
@@ -99,6 +101,7 @@ def main(argv):
         print(__doc__); return
     out, rest = argv[0], argv[1:]
     caption = demo = None
+    caption_y = SAFE_BOTTOM
     hook_only = ai_tag = False
     segs, i = [], 0
     while i < len(rest):
@@ -108,10 +111,19 @@ def main(argv):
             if a == "--caption": caption = rest[i + 1]
             else: demo = rest[i + 1]
             i += 2
+        elif a == "--caption-y":
+            if i + 1 >= len(rest): fail("--caption-y needs a number")
+            try:
+                caption_y = float(rest[i + 1])
+            except ValueError:
+                fail("--caption-y needs a number")
+            i += 2
         elif a == "--caption-hook-only": hook_only = True; i += 1
         elif a == "--ai-tag": ai_tag = True; i += 1
         else: segs.append(a); i += 1
     if not segs: fail("add at least one hook, like hook.mp4:2.8")
+    if not 500 <= caption_y <= SAFE_AREA_BOTTOM:
+        fail(f"--caption-y must be between 500 and {SAFE_AREA_BOTTOM}")
     for f in [caption, demo]:
         if f and not os.path.exists(f): fail(f"file not found: {f}")
 
@@ -175,12 +187,13 @@ def main(argv):
         if lines:
             size, step = CAPTION_SIZE, CAPTION_STEP
             height = size + (len(lines) - 1) * step
-            if height > SAFE_BOTTOM - SAFE_TOP:
-                scale = (SAFE_BOTTOM - SAFE_TOP) / height
+            available = caption_y - SAFE_TOP
+            if height > available:
+                scale = available / height
                 size = max(24, int(size * scale))
                 step = max(size + 6, int(step * scale))
                 height = size + (len(lines) - 1) * step
-            start = max(SAFE_TOP, SAFE_BOTTOM - height)
+            start = max(SAFE_TOP, caption_y - height)
             enable = f":enable='lt(t,{hook_len:.2f})'" if hook_only else ""
             draws = []
             for k, line in enumerate(lines):

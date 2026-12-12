@@ -1,3 +1,10 @@
+@font-face {
+  font-family: "TikTok Sans";
+  src: url("/static/TikTokSans36pt-Black.ttf") format("truetype");
+  font-weight: 900;
+  font-style: normal;
+}
+
 :root {
   color-scheme: light dark;
   font: 16px/1.5 system-ui, sans-serif;
@@ -65,3 +72,55 @@ progress { flex: 1; min-width: 0; height: 1rem; accent-color: #2854cd; }
 .safe-mask { fill: rgba(0, 0, 0, .38); }
 .safe-outline { fill: none; stroke: rgba(255, 255, 255, .9); stroke-width: 4; stroke-dasharray: 18 14; }
 #result .button { margin-top: .75rem; }
+.caption-editor {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.25rem;
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid GrayText;
+  border-radius: .75rem;
+}
+.caption-controls { flex: 1 1 15rem; min-width: 0; }
+.caption-controls label { display: flex; justify-content: space-between; gap: 1rem; margin-top: .75rem; }
+.caption-controls output { font-variant-numeric: tabular-nums; color: CanvasText; }
+.caption-controls input[type="range"] { width: 100%; margin-top: .4rem; accent-color: #2854cd; }
+.caption-preview {
+  position: relative;
+  flex: 0 0 180px;
+  width: 180px;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border: 1px solid GrayText;
+  border-radius: .6rem;
+  background: linear-gradient(160deg, #536b7a, #24323c);
+}
+.caption-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1080px;
+  height: 1920px;
+  overflow: hidden;
+  transform: scale(.1666667);
+  transform-origin: top left;
+}
+.preview-safe { position: absolute; inset: 0; width: 100%; height: 100%; }
+#caption-preview-text {
+  position: absolute;
+  left: 120px;
+  width: 840px;
+  color: #fff;
+  font-family: "TikTok Sans", sans-serif;
+  font-weight: 900;
+  font-size: 51px;
+  line-height: 65px;
+  text-align: center;
+  -webkit-text-stroke: 6px #000;
+  paint-order: stroke fill;
+  text-shadow: 4px 5px 0 rgba(0, 0, 0, .42);
+}
+@media (max-width: 560px) {
+  .caption-editor { flex-direction: column; align-items: stretch; }
+  .caption-preview { align-self: center; }
+}

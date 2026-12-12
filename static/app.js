@@ -14,7 +14,70 @@ const preview = document.querySelector("#preview");
 const download = document.querySelector("#download");
 const safeArea = document.querySelector("#safe-area");
 const showSafeArea = document.querySelector("#show-safe-area");
+const captionInput = document.querySelector('textarea[name="caption"]');
+const captionY = document.querySelector("#caption-y");
+const captionYValue = document.querySelector("#caption-y-value");
+const captionPreviewText = document.querySelector("#caption-preview-text");
+const resetCaptionY = document.querySelector("#reset-caption-y");
+const CAPTION_Y_KEY = "videoFinisher.captionY";
+const SAMPLE_CAPTION = [
+  "you’re telling me I can know if my",
+  "video will GO VIRAL BEFORE",
+  "POSTING?",
+];
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+function clampCaptionY(value) {
+  const number = Math.round(Number(value) / 5) * 5;
+  return Math.min(Number(captionY.max), Math.max(Number(captionY.min), number));
+}
+
+function previewCaptionLines() {
+  const entered = captionInput.value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return (entered.length ? entered : SAMPLE_CAPTION)
+    .slice(0, 3)
+    .map((line) => (line.length > 34 ? `${line.slice(0, 33)}…` : line));
+}
+
+function updateCaptionPreview() {
+  captionPreviewText.replaceChildren(
+    ...previewCaptionLines().map((line) => {
+      const element = document.createElement("div");
+      element.textContent = line;
+      return element;
+    }),
+  );
+}
+
+function applyCaptionY(value, persist) {
+  const position = clampCaptionY(value);
+  if (!Number.isFinite(position)) return;
+  captionY.value = String(position);
+  captionYValue.textContent = String(position);
+  captionPreviewText.style.bottom = `${1920 - position}px`;
+  updateCaptionPreview();
+  if (persist) {
+    try {
+      localStorage.setItem(CAPTION_Y_KEY, String(position));
+    } catch {
+      // Private browsing can reject localStorage; the slider still works.
+    }
+  }
+}
+
+try {
+  const saved = localStorage.getItem(CAPTION_Y_KEY);
+  applyCaptionY(saved ?? captionY.value, false);
+} catch {
+  applyCaptionY(captionY.value, false);
+}
+
+captionY.addEventListener("input", () => applyCaptionY(captionY.value, true));
+captionInput.addEventListener("input", updateCaptionPreview);
+resetCaptionY.addEventListener("click", () => applyCaptionY(captionY.defaultValue, true));
 
 function updateHooks() {
   const count = hooks.children.length;

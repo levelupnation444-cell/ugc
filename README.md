@@ -8,7 +8,7 @@ Open [http://localhost:18080](http://localhost:18080). Choose a hook video and c
 
 In Coolify, assign your domain to the `video-finisher` service. Enter `https://your-domain.example:8000` in the domain setting so Coolify routes to container port `8000`; visit `https://your-domain.example` in your browser.
 
-You can add up to eight hooks in playback order, supply replacement audio per hook, and append a demo with its original sound. Hooks without replacement audio are silent. The caption and AI tag are optional. Captions stay inside TikTok's 9:16 safe area, and the preview can show that boundary. The app accepts up to 250 MB of uploads per request and allows up to 10 minutes for processing.
+You can add up to eight hooks in playback order, supply replacement audio per hook, and append a demo with its original sound. Hooks without replacement audio are silent. The caption and AI tag are optional. Captions stay inside TikTok's 9:16 safe area, and the preview can show that boundary. A slider sets the caption height and saves the choice in the browser's local storage. The app accepts up to 250 MB of uploads per request and allows up to 10 minutes for processing.
 
 Processing runs as a background job, and the page streams FFmpeg's log while it works. Finished jobs stay available under the server's temporary directory for two hours, then are removed automatically.
 

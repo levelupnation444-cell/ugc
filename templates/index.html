@@ -33,6 +33,34 @@
           <label class="check"><input type="checkbox" name="ai-tag"> Add an AI tag to hooks</label>
         </section>
 
+        <section class="caption-editor">
+          <div class="caption-controls">
+            <h2>Hook caption position</h2>
+            <label for="caption-y">Bottom of the caption <output id="caption-y-value">{{ caption_y_default }}</output></label>
+            <input
+              id="caption-y"
+              name="caption-y"
+              type="range"
+              min="{{ caption_y_min }}"
+              max="{{ caption_y_max }}"
+              step="5"
+              value="{{ caption_y_default }}"
+            />
+            <p class="note">Saved in this browser. The text stays inside TikTok’s safe area.</p>
+            <button id="reset-caption-y" class="secondary" type="button">Reset position</button>
+          </div>
+          <div class="caption-preview" aria-label="Caption position preview">
+            <div class="caption-canvas">
+              <svg class="preview-safe" viewBox="0 0 1080 1920" aria-hidden="true">
+                <path class="safe-mask" fill-rule="evenodd"
+                      d="M0 0H1080V1920H0Z M120 240H960V840H780V1260H120Z"/>
+                <path class="safe-outline" d="M120 240H960V840H780V1260H120Z"/>
+              </svg>
+              <div id="caption-preview-text"></div>
+            </div>
+          </div>
+        </section>
+
         <button type="submit">Finish video</button>
         <small>250 MB total upload limit.</small>
       </fieldset>
